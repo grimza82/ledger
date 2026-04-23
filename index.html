@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>가계부</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Noto Sans KR', sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+
+  #lock-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+  .lock-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 16px; padding: 2rem; width: 100%; max-width: 360px; text-align: center; }
+  .lock-title { font-size: 18px; font-weight: 500; margin-bottom: 8px; }
+  .lock-sub { font-size: 13px; color: #888; margin-bottom: 1.5rem; }
+  .lock-input { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 10px; font-size: 15px; margin-bottom: 10px; text-align: center; letter-spacing: 4px; }
+  .lock-input:focus { outline: none; border-color: #aaa; }
+  .lock-btn { width: 100%; padding: 10px; font-size: 15px; font-weight: 500; border: 1px solid #ddd; border-radius: 10px; background: #fff; cursor: pointer; }
+  .lock-btn:hover { background: #f5f5f5; }
+  .lock-err { font-size: 13px; color: #c0392b; margin-top: 8px; display: none; }
+
+  #app { display: none; max-width: 480px; margin: 0 auto; padding: 1.5rem 1rem; }
+  .app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
+  .app-title { font-size: 18px; font-weight: 500; }
+  .logout-btn { font-size: 12px; color: #aaa; background: none; border: none; cursor: pointer; padding: 4px 8px; }
+  .logout-btn:hover { color: #666; }
+
+  .tab-bar { display: flex; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; margin-bottom: 1rem; }
+  .tab-btn { flex: 1; padding: 9px; font-size: 14px; border: none; background: transparent; cursor: pointer; color: #888; transition: background .15s; }
+  .tab-btn.active { background: #f0f0f0; color: #1a1a1a; font-weight: 500; }
+
+  .card { background: #fff; border: 1px solid #e0e0e0; border-radius: 16px; padding: 1.25rem; }
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .field label { font-size: 13px; color: #888; font-weight: 500; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 10px;
+    font-size: 14px; background: #fff; color: #1a1a1a; font-family: inherit;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: #aaa; }
+  .field textarea { resize: vertical; min-height: 72px; }
+  .fg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .fg .field { margin-bottom: 0; }
+
+  .type-toggle { display: flex; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+  .type-btn { flex: 1; padding: 9px; font-size: 14px; border: none; background: transparent; cursor: pointer; color: #888; transition: background .15s; }
+  .type-btn.exp { background: #fdf0f0; color: #c0392b; font-weight: 500; }
+  .type-btn.inc { background: #f0faf0; color: #27ae60; font-weight: 500; }
+
+  .parse-result { background: #f9f9f9; border: 1px solid #eee; border-radius: 10px; padding: 1rem; margin-bottom: 12px; display: none; }
+  .parse-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 13px; border-bottom: 1px solid #f0f0f0; }
+  .parse-row:last-child { border-bottom: none; }
+  .pk { color: #888; }
+  .pv { color: #1a1a1a; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .badge-auto { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #e8f0fe; color: #1a73e8; }
+  .parse-override { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee; }
+  .parse-override label { font-size: 12px; color: #aaa; margin-bottom: 4px; display: block; }
+
+  .sub-btn { width: 100%; padding: 11px; font-size: 15px; font-weight: 500; border: 1px solid #ddd; border-radius: 10px; background: #fff; color: #1a1a1a; cursor: pointer; margin-top: 6px; transition: background .15s; }
+  .sub-btn:hover { background: #f5f5f5; }
+  .sub-btn:active { transform: scale(0.98); }
+  .sub-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .parse-btn { width: 100%; padding: 9px; font-size: 14px; border: 1px solid #ddd; border-radius: 10px; background: #fff; color: #1a1a1a; cursor: pointer; margin-bottom: 12px; transition: background .15s; }
+  .parse-btn:hover { background: #f5f5f5; }
+
+  .toast { display: none; margin-top: 10px; padding: 10px 14px; border-radius: 10px; font-size: 14px; text-align: center; }
+  .toast.ok { display: block; background: #f0faf0; color: #27ae60; }
+  .toast.err { display: block; background: #fdf0f0; color: #c0392b; }
+
+  .recent-title { font-size: 13px; font-weight: 500; color: #aaa; margin: 1.5rem 0 .5rem; }
+  .recent-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .ri { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #fff; border: 1px solid #eee; border-radius: 10px; font-size: 13px; }
+  .ri-sub { font-size: 12px; color: #aaa; margin-top: 2px; }
+  .ri-amt { font-weight: 500; white-space: nowrap; margin-left: 8px; }
+  .ri-amt.e { color: #c0392b; }
+  .ri-amt.i { color: #27ae60; }
+  .empty-msg { font-size: 13px; color: #aaa; padding: 8px 0; }
+</style>
+</head>
+<body>
+
+<div id="lock-screen">
+  <div class="lock-card">
+    <p class="lock-title">가계부</p>
+    <p class="lock-sub">비밀번호를 입력하세요</p>
+    <input type="password" class="lock-input" id="pw-input" placeholder="••••" maxlength="20" onkeydown="if(event.key==='Enter')checkPw()"/>
+    <button class="lock-btn" onclick="checkPw()">입력</button>
+    <p class="lock-err" id="pw-err">비밀번호가 틀렸습니다.</p>
+  </div>
+</div>
+
+<div id="app">
+  <div class="app-header">
+    <span class="app-title">가계부</span>
+    <button class="logout-btn" onclick="logout()">잠금</button>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-manual" onclick="switchTab('manual')">직접 입력</button>
+    <button class="tab-btn" id="tab-sms" onclick="switchTab('sms')">문자 파싱</button>
+  </div>
+
+  <div class="card" id="panel-manual">
+    <div class="fg">
+      <div class="field">
+        <label>날짜</label>
+        <input type="date" id="m-date"/>
+      </div>
+      <div class="field">
+        <label>금액 (원)</label>
+        <input type="number" id="m-amount" placeholder="0" min="0"/>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:12px">
+      <label>구분</label>
+      <div class="type-toggle">
+        <button class="type-btn exp" id="m-btn-exp" onclick="setType('지출')">지출</button>
+        <button class="type-btn" id="m-btn-inc" onclick="setType('수입')">수입</button>
+      </div>
+    </div>
+    <div class="fg">
+      <div class="field">
+        <label>유형</label>
+        <select id="m-category">
+          <option value="">선택</option>
+          <optgroup label="지출">
+            <option>식비</option><option>교통</option><option>쇼핑</option>
+            <option>의료</option><option>문화/여가</option><option>통신</option>
+            <option>주거</option><option>기타지출</option>
+          </optgroup>
+          <optgroup label="수입">
+            <option>월급</option><option>부업</option><option>이자</option><option>기타수입</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="field">
+        <label>상호명</label>
+        <input type="text" id="m-merchant" placeholder="상호명"/>
+      </div>
+    </div>
+    <div class="field">
+      <label>설명 (선택)</label>
+      <input type="text" id="m-desc" placeholder="설명"/>
+    </div>
+    <button class="sub-btn" id="m-submit" onclick="submitManual()">Google Sheets에 추가</button>
+    <div class="toast" id="m-toast"></div>
+  </div>
+
+  <div class="card" id="panel-sms" style="display:none">
+    <div class="field">
+      <label>결제 문자 붙여넣기</label>
+      <textarea id="sms-input" placeholder="신한카드(6257)승인 이*준 112,316원(일시불)04/20 09:48 농협손해보험 누적2,820,812원"></textarea>
+    </div>
+    <button class="parse-btn" onclick="parseSms()">파싱하기</button>
+
+    <div class="parse-result" id="parse-result">
+      <div class="parse-row"><span class="pk">날짜</span><span class="pv" id="pr-date">-</span></div>
+      <div class="parse-row"><span class="pk">금액</span><span class="pv" id="pr-amount">-</span></div>
+      <div class="parse-row"><span class="pk">구분</span><span class="pv" id="pr-type">-</span></div>
+      <div class="parse-row">
+        <span class="pk">유형</span>
+        <span class="pv"><span id="pr-category">-</span><span class="badge-auto" id="pr-badge" style="display:none">자동</span></span>
+      </div>
+      <div class="parse-row"><span class="pk">상호명</span><span class="pv" id="pr-merchant">-</span></div>
+      <div class="parse-row"><span class="pk">설명</span><span class="pv" id="pr-desc">-</span></div>
+      <div class="parse-override">
+        <label>유형 수정</label>
+        <select id="s-category" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;background:#fff;color:#1a1a1a">
+          <option value="">선택</option>
+          <optgroup label="지출">
+            <option>식비</option><option>교통</option><option>쇼핑</option>
+            <option>의료</option><option>문화/여가</option><option>통신</option>
+            <option>주거</option><option>기타지출</option>
+          </optgroup>
+          <optgroup label="수입">
+            <option>월급</option><option>부업</option><option>이자</option><option>기타수입</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+
+    <button class="sub-btn" id="s-submit" onclick="submitSms()" style="display:none">Google Sheets에 추가</button>
+    <div class="toast" id="s-toast"></div>
+  </div>
+
+  <p class="recent-title">최근 입력 내역</p>
+  <ul class="recent-list" id="recent-list">
+    <li class="empty-msg">아직 입력 내역이 없습니다.</li>
+  </ul>
+</div>
+
+<script>
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxU-A3FnXxu7mfBLu3WZaZD7AsgM_Fj0tw2Vdyp7vpYwNPzFwkoH2zDsH_5aJWQo0_M/exec";
+const STORAGE_KEY = "budget_auth";
+const STORAGE_TOKEN_KEY = "budget_token";
+
+let mType = '지출', recent = [], parsed = null;
+
+const KEYWORD_MAP = [
+  {keys:['보험','의원','병원','약국','한의원','치과'],cat:'의료'},
+  {keys:['마트','편의점','식당','카페','배달','치킨','피자','버거','음식','식품','푸드','이마트','홈플러스','롯데마트'],cat:'식비'},
+  {keys:['지하철','버스','택시','주유','기름','고속도로','톨게이트','ktx','기차','항공','비행'],cat:'교통'},
+  {keys:['쿠팡','11번가','올리브영','무신사','지마켓','옥션','백화점','면세'],cat:'쇼핑'},
+  {keys:['kt','skt','lgu','lg유플','통신','인터넷'],cat:'통신'},
+  {keys:['월세','관리비','전기','가스','수도','렌트'],cat:'주거'},
+  {keys:['영화','공연','게임','넷플','유튜브','spotify','멜론'],cat:'문화/여가'},
+  {keys:['월급','급여','임금'],cat:'월급'},
+  {keys:['이자','배당'],cat:'이자'},
+];
+
+// 비밀번호 입력 → Apps Script에 검증 요청
+async function checkPw() {
+  const val = document.getElementById('pw-input').value;
+  if (!val) return;
+
+  const btn = document.querySelector('.lock-btn');
+  btn.disabled = true;
+  btn.textContent = '확인 중...';
+
+  try {
+    const res = await fetch(APPS_SCRIPT_URL + '?action=verify&token=' + encodeURIComponent(val));
+    const data = await res.json();
+    if (data.result === 'ok') {
+      localStorage.setItem(STORAGE_KEY, 'true');
+      localStorage.setItem(STORAGE_TOKEN_KEY, val);
+      showApp();
+    } else {
+      showPwErr();
+    }
+  } catch(e) {
+    // fetch 실패 시 (no-cors 환경 등) → 로컬 fallback 불가, 오류 안내
+    document.getElementById('pw-err').textContent = '서버 연결에 실패했습니다.';
+    document.getElementById('pw-err').style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '입력';
+  }
+}
+
+function showPwErr() {
+  document.getElementById('pw-err').textContent = '비밀번호가 틀렸습니다.';
+  document.getElementById('pw-err').style.display = 'block';
+  document.getElementById('pw-input').value = '';
+}
+
+function getToken() {
+  return localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+}
+
+function showApp() {
+  document.getElementById('lock-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  initDate();
+}
+
+function logout() {
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(STORAGE_TOKEN_KEY);
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('lock-screen').style.display = 'flex';
+  document.getElementById('pw-input').value = '';
+  document.getElementById('pw-err').style.display = 'none';
+}
+
+(function init() {
+  if (localStorage.getItem(STORAGE_KEY) === 'true' && getToken()) {
+    showApp();
+  }
+})();
+
+function initDate() {
+  const t = new Date();
+  const y = t.getFullYear(), m = String(t.getMonth()+1).padStart(2,'0'), d = String(t.getDate()).padStart(2,'0');
+  document.getElementById('m-date').value = `${y}-${m}-${d}`;
+}
+
+function setType(type) {
+  mType = type;
+  document.getElementById('m-btn-exp').className = 'type-btn' + (type==='지출' ? ' exp' : '');
+  document.getElementById('m-btn-inc').className = 'type-btn' + (type==='수입' ? ' inc' : '');
+}
+
+function switchTab(tab) {
+  document.getElementById('panel-manual').style.display = tab==='manual' ? 'block' : 'none';
+  document.getElementById('panel-sms').style.display = tab==='sms' ? 'block' : 'none';
+  document.getElementById('tab-manual').className = 'tab-btn' + (tab==='manual' ? ' active' : '');
+  document.getElementById('tab-sms').className = 'tab-btn' + (tab==='sms' ? ' active' : '');
+}
+
+function inferCategory(merchant) {
+  const m = (merchant||'').toLowerCase();
+  for (const {keys, cat} of KEYWORD_MAP) {
+    if (keys.some(k => m.includes(k.toLowerCase()))) return {cat, auto: true};
+  }
+  return {cat: '기타지출', auto: false};
+}
+
+function parseSmsText(text) {
+  const result = {};
+  const amtMatch = text.match(/([\d,]+)원/);
+  result.amount = amtMatch ? parseInt(amtMatch[1].replace(/,/g,'')) : null;
+  const dateMatch = text.match(/(\d{2})\/(\d{2})\s+(\d{2}):(\d{2})/);
+  if (dateMatch) {
+    result.date = `${new Date().getFullYear()}-${dateMatch[1].padStart(2,'0')}-${dateMatch[2].padStart(2,'0')}`;
+  } else {
+    const t = new Date();
+    result.date = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+  }
+  if (text.includes('승인')||text.includes('결제')||text.includes('사용')) result.type = '지출';
+  else if (text.includes('입금')||text.includes('급여')) result.type = '수입';
+  else result.type = '지출';
+  const skipWords = ['승인','결제','사용','입금','일시불','할부','원','누적','카드','은행','페이'];
+  const cardMatch = text.match(/([가-힣]+카드|신한|국민|하나|우리|농협|삼성|현대|롯데|씨티)/);
+  const cardInfo = cardMatch ? cardMatch[0] : '';
+  const tokens = text.split(/\s+/).filter(t => {
+    if (t.length < 2) return false;
+    if (/^\d/.test(t)) return false;
+    if (skipWords.some(s => t.includes(s))) return false;
+    if (t === cardInfo) return false;
+    if (/\*/.test(t)) return false;
+    return true;
+  });
+  result.merchant = (tokens[tokens.length-1]||'').replace(/[()]/g,'');
+  const {cat, auto} = inferCategory(result.merchant);
+  result.category = cat;
+  result.autoCategory = auto;
+  result.description = cardInfo ? `${cardInfo} ${text.includes('일시불')?'일시불':text.includes('할부')?'할부':''}`.trim() : '';
+  return result;
+}
+
+function parseSms() {
+  const text = document.getElementById('sms-input').value.trim();
+  if (!text) return;
+  parsed = parseSmsText(text);
+  document.getElementById('pr-date').textContent = parsed.date;
+  document.getElementById('pr-amount').textContent = parsed.amount ? parsed.amount.toLocaleString()+'원' : '인식 실패';
+  document.getElementById('pr-type').textContent = parsed.type;
+  document.getElementById('pr-category').textContent = parsed.category;
+  document.getElementById('pr-badge').style.display = parsed.autoCategory ? 'inline-block' : 'none';
+  document.getElementById('pr-merchant').textContent = parsed.merchant || '-';
+  document.getElementById('pr-desc').textContent = parsed.description || '-';
+  const sel = document.getElementById('s-category');
+  for (let i=0; i<sel.options.length; i++) {
+    if (sel.options[i].value === parsed.category) { sel.selectedIndex = i; break; }
+  }
+  document.getElementById('parse-result').style.display = 'block';
+  document.getElementById('s-submit').style.display = 'block';
+}
+
+function addRecent(d) {
+  recent.unshift(d);
+  if (recent.length > 5) recent.pop();
+  document.getElementById('recent-list').innerHTML = recent.map(r => `
+    <li class="ri">
+      <div>
+        <div>${r.category}${r.merchant?' · '+r.merchant:''}</div>
+        <div class="ri-sub">${r.date}${r.description?' · '+r.description:''}</div>
+      </div>
+      <div class="ri-amt ${r.type==='지출'?'e':'i'}">${r.type==='지출'?'-':'+'}${Number(r.amount).toLocaleString()}원</div>
+    </li>`).join('');
+}
+
+function showToast(id, msg, isErr) {
+  const t = document.getElementById(id);
+  t.textContent = msg;
+  t.className = 'toast ' + (isErr ? 'err' : 'ok');
+  setTimeout(() => { t.className = 'toast'; }, 3000);
+}
+
+async function send(payload, toastId, btnId, btnLabel) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = true; btn.textContent = '전송 중...';
+  payload.token = getToken();
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method: 'POST', mode: 'no-cors',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    showToast(toastId, '시트에 추가되었습니다!', false);
+    addRecent(payload);
+  } catch(e) {
+    showToast(toastId, '오류가 발생했습니다.', true);
+  } finally {
+    btn.disabled = false; btn.textContent = btnLabel;
+  }
+}
+
+function submitManual() {
+  const date = document.getElementById('m-date').value;
+  const amount = document.getElementById('m-amount').value;
+  const category = document.getElementById('m-category').value;
+  const merchant = document.getElementById('m-merchant').value;
+  const description = document.getElementById('m-desc').value;
+  if (!date||!amount||!category) { showToast('m-toast','날짜, 금액, 유형은 필수입니다.',true); return; }
+  send({date, amount:Number(amount), type:mType, category, merchant, description}, 'm-toast', 'm-submit', 'Google Sheets에 추가');
+  document.getElementById('m-amount').value = '';
+  document.getElementById('m-merchant').value = '';
+  document.getElementById('m-desc').value = '';
+}
+
+function submitSms() {
+  if (!parsed) return;
+  const overrideCat = document.getElementById('s-category').value;
+  const payload = {
+    date: parsed.date, amount: parsed.amount, type: parsed.type,
+    category: overrideCat || parsed.category,
+    merchant: parsed.merchant, description: parsed.description
+  };
+  if (!payload.amount) { showToast('s-toast','금액 파싱에 실패했습니다. 직접 입력 탭을 이용해주세요.',true); return; }
+  send(payload, 's-toast', 's-submit', 'Google Sheets에 추가');
+  document.getElementById('sms-input').value = '';
+  document.getElementById('parse-result').style.display = 'none';
+  document.getElementById('s-submit').style.display = 'none';
+  parsed = null;
+}
+</script>
+</body>
+</html>
