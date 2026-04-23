@@ -45,6 +45,11 @@
   .type-btn.exp { background: #fdf0f0; color: #c0392b; font-weight: 500; }
   .type-btn.inc { background: #f0faf0; color: #27ae60; font-weight: 500; }
 
+  .combo-wrap { display: flex; flex-direction: column; gap: 5px; }
+  .combo-input { display: none; }
+  .combo-input.visible { display: block; }
+  .combo-hint { font-size: 11px; color: #aaa; }
+
   .parse-result { background: #f9f9f9; border: 1px solid #eee; border-radius: 10px; padding: 1rem; margin-bottom: 12px; display: none; }
   .parse-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 13px; border-bottom: 1px solid #f0f0f0; }
   .parse-row:last-child { border-bottom: none; }
@@ -82,7 +87,7 @@
     <p class="lock-title">가계부</p>
     <p class="lock-sub">비밀번호를 입력하세요</p>
     <input type="password" class="lock-input" id="pw-input" placeholder="••••" maxlength="20" onkeydown="if(event.key==='Enter')checkPw()"/>
-    <button class="lock-btn" onclick="checkPw()">입력</button>
+    <button class="lock-btn" id="lock-btn" onclick="checkPw()">입력</button>
     <p class="lock-err" id="pw-err">비밀번호가 틀렸습니다.</p>
   </div>
 </div>
@@ -98,6 +103,7 @@
     <button class="tab-btn" id="tab-sms" onclick="switchTab('sms')">문자 파싱</button>
   </div>
 
+  <!-- 직접 입력 -->
   <div class="card" id="panel-manual">
     <div class="fg">
       <div class="field">
@@ -133,9 +139,38 @@
       </div>
       <div class="field">
         <label>상호명</label>
-        <input type="text" id="m-merchant" placeholder="상호명"/>
+        <input type="text" id="m-merchant" placeholder="상호"/>
       </div>
     </div>
+
+    <!-- 결제수단 -->
+    <div class="fg">
+      <div class="field">
+        <label>결제수단</label>
+        <div class="combo-wrap">
+          <select id="m-pay-method" onchange="onPayMethodChange('m')">
+            <option value="">선택</option>
+            <option>신용카드</option>
+            <option>체크카드</option>
+            <option>현금</option>
+            <option>간편결제</option>
+            <option>계좌이체</option>
+            <option value="__direct__">직접입력</option>
+          </select>
+          <input type="text" id="m-pay-method-input" class="combo-input" placeholder="결제수단 입력"/>
+        </div>
+      </div>
+      <div class="field">
+        <label>상세결제수단</label>
+        <div class="combo-wrap">
+          <select id="m-pay-detail" onchange="onPayDetailChange('m')">
+            <option value="">선택</option>
+          </select>
+          <input type="text" id="m-pay-detail-input" class="combo-input" placeholder="상세 입력"/>
+        </div>
+      </div>
+    </div>
+
     <div class="field">
       <label>설명 (선택)</label>
       <input type="text" id="m-desc" placeholder="설명"/>
@@ -144,10 +179,11 @@
     <div class="toast" id="m-toast"></div>
   </div>
 
+  <!-- 문자 파싱 -->
   <div class="card" id="panel-sms" style="display:none">
     <div class="field">
       <label>결제 문자 붙여넣기</label>
-      <textarea id="sms-input" placeholder="신한카드(6257)승인 이*준 112,316원(일시불)04/20 09:48 농협손해보험 누적2,820,812원"></textarea>
+      <textarea id="sms-input" placeholder="문자내용"></textarea>
     </div>
     <button class="parse-btn" onclick="parseSms()">파싱하기</button>
 
@@ -157,13 +193,19 @@
       <div class="parse-row"><span class="pk">구분</span><span class="pv" id="pr-type">-</span></div>
       <div class="parse-row">
         <span class="pk">유형</span>
-        <span class="pv"><span id="pr-category">-</span><span class="badge-auto" id="pr-badge" style="display:none">자동</span></span>
+        <span class="pv"><span id="pr-category">-</span><span class="badge-auto" id="pr-badge-cat" style="display:none">자동</span></span>
       </div>
       <div class="parse-row"><span class="pk">상호명</span><span class="pv" id="pr-merchant">-</span></div>
+      <div class="parse-row">
+        <span class="pk">결제수단</span>
+        <span class="pv"><span id="pr-pay-method">-</span><span class="badge-auto" id="pr-badge-pay" style="display:none">자동</span></span>
+      </div>
+      <div class="parse-row"><span class="pk">상세결제수단</span><span class="pv" id="pr-pay-detail">-</span></div>
       <div class="parse-row"><span class="pk">설명</span><span class="pv" id="pr-desc">-</span></div>
+
       <div class="parse-override">
         <label>유형 수정</label>
-        <select id="s-category" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;background:#fff;color:#1a1a1a">
+        <select id="s-category" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;background:#fff;color:#1a1a1a;margin-bottom:8px">
           <option value="">선택</option>
           <optgroup label="지출">
             <option>식비</option><option>교통</option><option>쇼핑</option>
@@ -174,6 +216,19 @@
             <option>월급</option><option>부업</option><option>이자</option><option>기타수입</option>
           </optgroup>
         </select>
+        <label>결제수단 수정</label>
+        <select id="s-pay-method" onchange="onPayMethodChange('s')" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;background:#fff;color:#1a1a1a;margin-bottom:4px">
+          <option value="">선택</option>
+          <option>신용카드</option><option>체크카드</option><option>현금</option>
+          <option>간편결제</option><option>계좌이체</option>
+          <option value="__direct__">직접입력</option>
+        </select>
+        <input type="text" id="s-pay-method-input" class="combo-input" placeholder="결제수단 입력" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;margin-bottom:8px"/>
+        <label>상세결제수단 수정</label>
+        <select id="s-pay-detail" onchange="onPayDetailChange('s')" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;background:#fff;color:#1a1a1a;margin-bottom:4px">
+          <option value="">선택</option>
+        </select>
+        <input type="text" id="s-pay-detail-input" class="combo-input" placeholder="상세 입력" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px"/>
       </div>
     </div>
 
@@ -189,10 +244,38 @@
 
 <script>
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxU-A3FnXxu7mfBLu3WZaZD7AsgM_Fj0tw2Vdyp7vpYwNPzFwkoH2zDsH_5aJWQo0_M/exec";
+const PASSWORD_HASH = "b6602f58690ca41488e97cd28153671356747c951c55541b6c8d8b8493eb7143";
 const STORAGE_KEY = "budget_auth";
 const STORAGE_TOKEN_KEY = "budget_token";
 
 let mType = '지출', recent = [], parsed = null;
+
+// 결제수단 → 상세결제수단 맵
+const PAY_DETAIL_MAP = {
+  '신용카드': ['신한', '삼성', '현대', '국민', '롯데', '하나', '우리', '농협', '씨티', 'BC'],
+  '체크카드': ['신한', '국민', '하나', '우리', '농협', '카카오뱅크', '토스뱅크', 'BC'],
+  '현금': [],
+  '간편결제': ['카카오페이', '네이버페이', '토스', '페이코', '삼성페이', 'SSG페이'],
+  '계좌이체': ['신한', '국민', '하나', '우리', '농협', '카카오뱅크', '토스뱅크', '기업', '수협'],
+};
+
+// 문자에서 결제수단 추론 맵
+const PAY_METHOD_PARSE = [
+  { keys: ['신용카드', '신한카드', '삼성카드', '현대카드', '국민카드', '롯데카드', '하나카드', '우리카드', '씨티카드', 'BC카드'], method: '신용카드' },
+  { keys: ['체크카드'], method: '체크카드' },
+  { keys: ['카카오페이'], method: '간편결제', detail: '카카오페이' },
+  { keys: ['네이버페이'], method: '간편결제', detail: '네이버페이' },
+  { keys: ['토스페이', '토스'], method: '간편결제', detail: '토스' },
+  { keys: ['페이코'], method: '간편결제', detail: '페이코' },
+  { keys: ['삼성페이'], method: '간편결제', detail: '삼성페이' },
+];
+
+// 카드사명 추출 맵
+const CARD_ISSUER_MAP = {
+  '신한': '신한', '삼성': '삼성', '현대': '현대', '국민': '국민',
+  '롯데': '롯데', '하나': '하나', '우리': '우리', '농협': '농협',
+  '씨티': '씨티', 'BC': 'BC', 'bc': 'BC',
+};
 
 const KEYWORD_MAP = [
   {keys:['보험','의원','병원','약국','한의원','치과'],cat:'의료'},
@@ -206,44 +289,30 @@ const KEYWORD_MAP = [
   {keys:['이자','배당'],cat:'이자'},
 ];
 
-// 비밀번호 입력 → Apps Script에 검증 요청
+// SHA-256
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
 async function checkPw() {
   const val = document.getElementById('pw-input').value;
   if (!val) return;
-
-  const btn = document.querySelector('.lock-btn');
-  btn.disabled = true;
-  btn.textContent = '확인 중...';
-
-  try {
-    const res = await fetch(APPS_SCRIPT_URL + '?action=verify&token=' + encodeURIComponent(val));
-    const data = await res.json();
-    if (data.result === 'ok') {
-      localStorage.setItem(STORAGE_KEY, 'true');
-      localStorage.setItem(STORAGE_TOKEN_KEY, val);
-      showApp();
-    } else {
-      showPwErr();
-    }
-  } catch(e) {
-    // fetch 실패 시 (no-cors 환경 등) → 로컬 fallback 불가, 오류 안내
-    document.getElementById('pw-err').textContent = '서버 연결에 실패했습니다.';
+  const btn = document.getElementById('lock-btn');
+  btn.disabled = true; btn.textContent = '확인 중...';
+  const hash = await sha256(val);
+  if (hash === PASSWORD_HASH) {
+    localStorage.setItem(STORAGE_KEY, 'true');
+    localStorage.setItem(STORAGE_TOKEN_KEY, val);
+    showApp();
+  } else {
     document.getElementById('pw-err').style.display = 'block';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '입력';
+    document.getElementById('pw-input').value = '';
   }
+  btn.disabled = false; btn.textContent = '입력';
 }
 
-function showPwErr() {
-  document.getElementById('pw-err').textContent = '비밀번호가 틀렸습니다.';
-  document.getElementById('pw-err').style.display = 'block';
-  document.getElementById('pw-input').value = '';
-}
-
-function getToken() {
-  return localStorage.getItem(STORAGE_TOKEN_KEY) || '';
-}
+function getToken() { return localStorage.getItem(STORAGE_TOKEN_KEY) || ''; }
 
 function showApp() {
   document.getElementById('lock-screen').style.display = 'none';
@@ -261,9 +330,7 @@ function logout() {
 }
 
 (function init() {
-  if (localStorage.getItem(STORAGE_KEY) === 'true' && getToken()) {
-    showApp();
-  }
+  if (localStorage.getItem(STORAGE_KEY) === 'true' && getToken()) showApp();
 })();
 
 function initDate() {
@@ -285,12 +352,132 @@ function switchTab(tab) {
   document.getElementById('tab-sms').className = 'tab-btn' + (tab==='sms' ? ' active' : '');
 }
 
+// 결제수단 select 변경 → 상세 select 갱신 + 직접입력 토글
+function onPayMethodChange(prefix) {
+  const methodSel = document.getElementById(prefix + '-pay-method');
+  const methodInput = document.getElementById(prefix + '-pay-method-input');
+  const detailSel = document.getElementById(prefix + '-pay-detail');
+  const detailInput = document.getElementById(prefix + '-pay-detail-input');
+  const val = methodSel.value;
+
+  // 직접입력 토글
+  if (val === '__direct__') {
+    methodInput.classList.add('visible');
+    methodInput.focus();
+  } else {
+    methodInput.classList.remove('visible');
+    methodInput.value = '';
+  }
+
+  // 상세 select 갱신
+  const details = PAY_DETAIL_MAP[val] || [];
+  detailSel.innerHTML = '<option value="">선택</option>';
+  details.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d; opt.textContent = d;
+    detailSel.appendChild(opt);
+  });
+  if (details.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '__direct__'; opt.textContent = '직접입력';
+    detailSel.appendChild(opt);
+  } else {
+    const opt = document.createElement('option');
+    opt.value = '__direct__'; opt.textContent = '직접입력';
+    detailSel.appendChild(opt);
+  }
+  detailInput.classList.remove('visible');
+  detailInput.value = '';
+}
+
+function onPayDetailChange(prefix) {
+  const detailSel = document.getElementById(prefix + '-pay-detail');
+  const detailInput = document.getElementById(prefix + '-pay-detail-input');
+  if (detailSel.value === '__direct__') {
+    detailInput.classList.add('visible');
+    detailInput.focus();
+  } else {
+    detailInput.classList.remove('visible');
+    detailInput.value = '';
+  }
+}
+
+function getPayValues(prefix) {
+  const methodSel = document.getElementById(prefix + '-pay-method');
+  const methodInput = document.getElementById(prefix + '-pay-method-input');
+  const detailSel = document.getElementById(prefix + '-pay-detail');
+  const detailInput = document.getElementById(prefix + '-pay-detail-input');
+
+  const method = methodSel.value === '__direct__' ? methodInput.value.trim()
+               : methodSel.value || '';
+  const detail = detailSel.value === '__direct__' ? detailInput.value.trim()
+               : detailSel.value || '';
+  return { method, detail };
+}
+
+// 결제수단 select에 값 세팅
+function setPayMethod(prefix, method, detail) {
+  const methodSel = document.getElementById(prefix + '-pay-method');
+  const detailSel = document.getElementById(prefix + '-pay-detail');
+
+  // method 세팅
+  let methodFound = false;
+  for (let i = 0; i < methodSel.options.length; i++) {
+    if (methodSel.options[i].value === method) {
+      methodSel.selectedIndex = i;
+      methodFound = true;
+      break;
+    }
+  }
+  if (!methodFound && method) {
+    methodSel.value = '__direct__';
+    document.getElementById(prefix + '-pay-method-input').value = method;
+    document.getElementById(prefix + '-pay-method-input').classList.add('visible');
+  }
+
+  // 상세 갱신
+  onPayMethodChange(prefix);
+
+  // detail 세팅
+  if (detail) {
+    let detailFound = false;
+    for (let i = 0; i < detailSel.options.length; i++) {
+      if (detailSel.options[i].value === detail) {
+        detailSel.selectedIndex = i;
+        detailFound = true;
+        break;
+      }
+    }
+    if (!detailFound) {
+      detailSel.value = '__direct__';
+      document.getElementById(prefix + '-pay-detail-input').value = detail;
+      document.getElementById(prefix + '-pay-detail-input').classList.add('visible');
+    }
+  }
+}
+
 function inferCategory(merchant) {
   const m = (merchant||'').toLowerCase();
   for (const {keys, cat} of KEYWORD_MAP) {
     if (keys.some(k => m.includes(k.toLowerCase()))) return {cat, auto: true};
   }
   return {cat: '기타지출', auto: false};
+}
+
+function inferPayMethod(text) {
+  for (const {keys, method, detail} of PAY_METHOD_PARSE) {
+    if (keys.some(k => text.includes(k))) {
+      // 카드사명 추출
+      let issuer = detail || '';
+      if (!issuer) {
+        for (const [key, val] of Object.entries(CARD_ISSUER_MAP)) {
+          if (text.includes(key)) { issuer = val; break; }
+        }
+      }
+      return { method, detail: issuer, auto: true };
+    }
+  }
+  return { method: '', detail: '', auto: false };
 }
 
 function parseSmsText(text) {
@@ -307,6 +494,7 @@ function parseSmsText(text) {
   if (text.includes('승인')||text.includes('결제')||text.includes('사용')) result.type = '지출';
   else if (text.includes('입금')||text.includes('급여')) result.type = '수입';
   else result.type = '지출';
+
   const skipWords = ['승인','결제','사용','입금','일시불','할부','원','누적','카드','은행','페이'];
   const cardMatch = text.match(/([가-힣]+카드|신한|국민|하나|우리|농협|삼성|현대|롯데|씨티)/);
   const cardInfo = cardMatch ? cardMatch[0] : '';
@@ -319,9 +507,16 @@ function parseSmsText(text) {
     return true;
   });
   result.merchant = (tokens[tokens.length-1]||'').replace(/[()]/g,'');
+
   const {cat, auto} = inferCategory(result.merchant);
   result.category = cat;
   result.autoCategory = auto;
+
+  const payInfo = inferPayMethod(text);
+  result.payMethod = payInfo.method;
+  result.payDetail = payInfo.detail;
+  result.autoPayMethod = payInfo.auto;
+
   result.description = cardInfo ? `${cardInfo} ${text.includes('일시불')?'일시불':text.includes('할부')?'할부':''}`.trim() : '';
   return result;
 }
@@ -330,17 +525,26 @@ function parseSms() {
   const text = document.getElementById('sms-input').value.trim();
   if (!text) return;
   parsed = parseSmsText(text);
+
   document.getElementById('pr-date').textContent = parsed.date;
   document.getElementById('pr-amount').textContent = parsed.amount ? parsed.amount.toLocaleString()+'원' : '인식 실패';
   document.getElementById('pr-type').textContent = parsed.type;
   document.getElementById('pr-category').textContent = parsed.category;
-  document.getElementById('pr-badge').style.display = parsed.autoCategory ? 'inline-block' : 'none';
+  document.getElementById('pr-badge-cat').style.display = parsed.autoCategory ? 'inline-block' : 'none';
   document.getElementById('pr-merchant').textContent = parsed.merchant || '-';
+  document.getElementById('pr-pay-method').textContent = parsed.payMethod || '-';
+  document.getElementById('pr-badge-pay').style.display = parsed.autoPayMethod ? 'inline-block' : 'none';
+  document.getElementById('pr-pay-detail').textContent = parsed.payDetail || '-';
   document.getElementById('pr-desc').textContent = parsed.description || '-';
-  const sel = document.getElementById('s-category');
-  for (let i=0; i<sel.options.length; i++) {
-    if (sel.options[i].value === parsed.category) { sel.selectedIndex = i; break; }
+
+  // 유형 select 세팅
+  const catSel = document.getElementById('s-category');
+  for (let i=0; i<catSel.options.length; i++) {
+    if (catSel.options[i].value === parsed.category) { catSel.selectedIndex = i; break; }
   }
+  // 결제수단 세팅
+  setPayMethod('s', parsed.payMethod, parsed.payDetail);
+
   document.getElementById('parse-result').style.display = 'block';
   document.getElementById('s-submit').style.display = 'block';
 }
@@ -351,7 +555,7 @@ function addRecent(d) {
   document.getElementById('recent-list').innerHTML = recent.map(r => `
     <li class="ri">
       <div>
-        <div>${r.category}${r.merchant?' · '+r.merchant:''}</div>
+        <div>${r.category}${r.merchant?' · '+r.merchant:''}${r.payMethod?' · '+r.payMethod+(r.payDetail?'/'+r.payDetail:''):''}</div>
         <div class="ri-sub">${r.date}${r.description?' · '+r.description:''}</div>
       </div>
       <div class="ri-amt ${r.type==='지출'?'e':'i'}">${r.type==='지출'?'-':'+'}${Number(r.amount).toLocaleString()}원</div>
@@ -390,8 +594,9 @@ function submitManual() {
   const category = document.getElementById('m-category').value;
   const merchant = document.getElementById('m-merchant').value;
   const description = document.getElementById('m-desc').value;
+  const {method: payMethod, detail: payDetail} = getPayValues('m');
   if (!date||!amount||!category) { showToast('m-toast','날짜, 금액, 유형은 필수입니다.',true); return; }
-  send({date, amount:Number(amount), type:mType, category, merchant, description}, 'm-toast', 'm-submit', 'Google Sheets에 추가');
+  send({date, amount:Number(amount), type:mType, category, merchant, payMethod, payDetail, description}, 'm-toast', 'm-submit', 'Google Sheets에 추가');
   document.getElementById('m-amount').value = '';
   document.getElementById('m-merchant').value = '';
   document.getElementById('m-desc').value = '';
@@ -400,10 +605,13 @@ function submitManual() {
 function submitSms() {
   if (!parsed) return;
   const overrideCat = document.getElementById('s-category').value;
+  const {method: payMethod, detail: payDetail} = getPayValues('s');
   const payload = {
     date: parsed.date, amount: parsed.amount, type: parsed.type,
     category: overrideCat || parsed.category,
-    merchant: parsed.merchant, description: parsed.description
+    merchant: parsed.merchant,
+    payMethod, payDetail,
+    description: parsed.description
   };
   if (!payload.amount) { showToast('s-toast','금액 파싱에 실패했습니다. 직접 입력 탭을 이용해주세요.',true); return; }
   send(payload, 's-toast', 's-submit', 'Google Sheets에 추가');
